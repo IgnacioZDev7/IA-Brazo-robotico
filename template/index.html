@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control Brazo Robótico - PID</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      padding: 1rem;
+      color: #e4e4e4;
+    }
+    
+    .container {
+      max-width: 1800px;
+      margin: 0 auto;
+    }
+    
+    /* Layout de 3 columnas */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px 420px;
+      gap: 1rem;
+      align-items: start;
+    }
+    
+    /* Cards */
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 1.2rem;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #00d9ff;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(0, 217, 255, 0.3);
+    }
+    
+    .card-title svg {
+      width: 20px;
+      height: 20px;
+      stroke: #00d9ff;
+      fill: none;
+      stroke-width: 2;
+    }
+    
+    /* Video */
+    .video-section {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    
+    .video-wrapper {
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid rgba(0, 217, 255, 0.3);
+    }
+    
+    .video-wrapper img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    
+    .video-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+    }
+    
+    .badge-live {
+      background: linear-gradient(135deg, #ff4757 0%, #ff6b81 100%);
+      color: white;
+      padding: 0.3rem 0.8rem;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      animation: pulse 2s ease infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background: white;
+      border-radius: 50%;
+      animation: blink 1s ease infinite;
+    }
+    
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    
+    /* Botones de modo */
+    .mode-buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+    
+    .mode-btn {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .mode-btn.manual {
+      background: linear-gradient(135deg, #00d9ff 0%, #00a8cc 100%);
+      color: #1a1a2e;
+    }
+    
+    .mode-btn.assistant {
+      background: linear-gradient(135deg, #ff9f43 0%, #ee5a24 100%);
+      color: white;
+    }
+    
+    /* Estado del sistema */
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+    }
+    
+    .status-item {
+      background: rgba(0, 217, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.8rem;
+      text-align: center;
+    }
+    
+    .status-label {
+      font-size: 0.7rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    .status-value {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #00d9ff;
+      margin-top: 0.3rem;
+    }
+    
+    .status-value.connected { color: #2ed573; }
+    .status-value.disconnected { color: #ff4757; }
+    
+    /* Panel de Control PID */
+    .pid-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+    
+    .finger-pid-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 1rem;
+      transition: all 0.3s ease;
+    }
+    
+    .finger-pid-card:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(0, 217, 255, 0.3);
+    }
+    
+    .finger-pid-card.active {
+      border-color: #00d9ff;
+      box-shadow: 0 0 20px rgba(0, 217, 255, 0.2);
+    }
+    
+    .finger-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+    }
+    
+    .finger-name {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    
+
+    
+    .finger-angle {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #00d9ff;
+    }
+    
+    /* Slider principal */
+    .angle-slider-container {
+      margin-bottom: 0.8rem;
+    }
+    
+    .angle-slider {
+      width: 100%;
+      height: 8px;
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      outline: none;
+    }
+    
+    .angle-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #00d9ff;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+    }
+    
+    /* Controles PID */
+    .pid-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+    
+    .pid-control {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      padding: 0.6rem;
+      text-align: center;
+    }
+    
+    .pid-label {
+      font-size: 0.65rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.3rem;
+    }
+    
+    .pid-label.kp { color: #ff6b6b; }
+    .pid-label.ki { color: #4ecdc4; }
+    .pid-label.kd { color: #ffe66d; }
+    
+    .pid-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      padding: 0.4rem;
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    
+    .pid-input:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
+    
+    /* Gráfica de respuesta PID */
+    .graph-container {
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 12px;
+      padding: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+    }
+    
+    .graph-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #00d9ff;
+    }
+    
+    .graph-legend {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.7rem;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    
+    .legend-color {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+    
+    .legend-color.setpoint { background: #00d9ff; }
+    .legend-color.actual { background: #2ed573; }
+    
+    .graph-canvas {
+      width: 100%;
+      height: 150px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    /* Botones de acción */
+    .action-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    
+    .action-btn {
+      padding: 0.7rem;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all 0.3s ease;
+    }
+    
+    .action-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+    
+    .action-btn.open {
+      background: #2ed573;
+      color: #1a1a2e;
+    }
+    
+    .action-btn.close {
+      background: #ff4757;
+      color: white;
+    }
+    
+    .action-btn.reset {
+      background: #00d9ff;
+      color: #1a1a2e;
+    }
+    
+    .action-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+    
+    /* Tabs de dedos */
+    .finger-tabs {
+      display: flex;
+      gap: 0.3rem;
+      margin-bottom: 1rem;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.3rem;
+      border-radius: 10px;
+    }
+    
+    .finger-tab {
+      flex: 1;
+      padding: 0.5rem;
+      border: none;
+      background: transparent;
+      color: #888;
+      font-size: 0.7rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .finger-tab.active {
+      background: #00d9ff;
+      color: #1a1a2e;
+    }
+    
+    .finger-tab:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    
+    /* Responsive */
+    @media (max-width: 1400px) {
+      .main-layout {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    
+    @media (max-width: 900px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="main-layout">
+      <!-- Columna 1: Video y Estado -->
+      <div class="video-section">
+        <div class="card">
+          <div class="video-header">
+            <h2 class="card-title" style="margin:0; padding:0; border:none;">
+              <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              Cámara en Vivo
+            </h2>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+              <div class="mode-buttons">
+                <button id="manualBtn" class="mode-btn manual">Manual</button>
+                <button id="assistantBtn" class="mode-btn assistant">Asistente</button>
+              </div>
+              <span class="badge-live"><span class="live-dot"></span>EN VIVO</span>
+            </div>
+          </div>
+          <div class="video-wrapper">
+            <img src="/video_feed" alt="Video" id="videoFeed" />
+          </div>
+        </div>
+        
+        <!-- Estado del Sistema -->
+        <div class="card">
+          <h2 class="card-title">
+            <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Estado del Sistema
+          </h2>
+          <div class="status-grid">
+            <div class="status-item">
+              <div class="status-label">Conexión</div>
+              <div class="status-value connected" id="connStatus">CONECTADO</div>
+            </div>
+            <div class="status-item">
+              <div class="status-label">Puerto</div>
+              <div class="status-value" id="port">COM5</div>
+            </div>
+            <div class="status-item" style="grid-column: span 2;">
+              <div class="status-label">Datos TX</div>
+              <div class="status-value" id="last_tx">0,0,0,0,0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Columna 2: Control Manual con Sliders -->
+      <div class="card">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+          Control Manual de Servos
+        </h2>
+        
+        <div class="pid-panel" id="pidPanel">
+          <!-- Se genera dinámicamente -->
+        </div>
+        
+        <div class="action-buttons">
+          <button class="action-btn open" onclick="openAllFingers()">
+            <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/></svg>
+            Abrir
+          </button>
+          <button class="action-btn close" onclick="closeAllFingers()">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+            Cerrar
+          </button>
+          <button class="action-btn reset" onclick="resetFingers()">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            Reset
+          </button>
+        </div>
+      </div>
+      
+      <!-- Columna 3: Gráficas PID -->
+      <div class="card">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
+          Respuesta PID - Servo
+        </h2>
+        
+        <!-- Tabs para seleccionar dedo -->
+        <div class="finger-tabs">
+          <button class="finger-tab active" data-finger="0">Pulgar</button>
+          <button class="finger-tab" data-finger="1">Índice</button>
+          <button class="finger-tab" data-finger="2">Medio</button>
+          <button class="finger-tab" data-finger="3">Anular</button>
+          <button class="finger-tab" data-finger="4">Meñique</button>
+        </div>
+        
+        <!-- Gráfica principal -->
+        <div class="graph-container">
+          <div class="graph-header">
+            <span class="graph-title" id="graphFingerName">Pulgar - Respuesta Temporal</span>
+            <div class="graph-legend">
+              <div class="legend-item"><span class="legend-color setpoint"></span>Setpoint</div>
+              <div class="legend-item"><span class="legend-color actual"></span>Actual</div>
+            </div>
+          </div>
+          <canvas id="pidGraph" class="graph-canvas"></canvas>
+        </div>
+        
+        <!-- Parámetros PID del dedo seleccionado -->
+        <div style="margin-top:1rem;">
+          <div class="graph-header" style="margin-bottom:0.8rem;">
+            <span class="graph-title">Parámetros PID</span>
+          </div>
+          <div class="pid-controls" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="pid-control">
+              <div class="pid-label kp">Kp (Proporcional)</div>
+              <input type="number" class="pid-input" id="mainKp" value="2.5" step="0.1" min="0" max="10">
+            </div>
+            <div class="pid-control">
+              <div class="pid-label ki">Ki (Integral)</div>
+              <input type="number" class="pid-input" id="mainKi" value="0.8" step="0.1" min="0" max="10">
+            </div>
+            <div class="pid-control">
+              <div class="pid-label kd">Kd (Derivativo)</div>
+              <input type="number" class="pid-input" id="mainKd" value="0.2" step="0.1" min="0" max="10">
+            </div>
+          </div>
+        </div>
+        
+        <!-- Info de métricas -->
+        <div class="status-grid" style="margin-top:1rem;">
+          <div class="status-item">
+            <div class="status-label">Sobreimpulso</div>
+            <div class="status-value" id="overshoot">0%</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">T. Establecimiento</div>
+            <div class="status-value" id="settlingTime">0ms</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">T. Subida</div>
+            <div class="status-value" id="riseTime">0ms</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">Error Estable</div>
+            <div class="status-value" id="steadyError">0°</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Nombres de dedos
+const fingerNames = ['Pulgar', 'Índice', 'Medio', 'Anular', 'Meñique'];
+
+// Estado del sistema
+let manualEnabled = true;
+let assistantEnabled = false;
+let selectedFinger = 0;
+let manualAngles = [0, 0, 0, 0, 0];
+
+// Parámetros PID para cada dedo (valores para mostrar overshoot visible)
+let pidParams = [
+  { kp: 2.5, ki: 0.8, kd: 0.2 },
+  { kp: 2.5, ki: 0.8, kd: 0.2 },
+  { kp: 2.5, ki: 0.8, kd: 0.2 },
+  { kp: 2.5, ki: 0.8, kd: 0.2 },
+  { kp: 2.5, ki: 0.8, kd: 0.2 }
+];
+
+// Historial para gráficas
+let graphData = [
+  { setpoint: [], actual: [], time: [] },
+  { setpoint: [], actual: [], time: [] },
+  { setpoint: [], actual: [], time: [] },
+  { setpoint: [], actual: [], time: [] },
+  { setpoint: [], actual: [], time: [] }
+];
+
+// Simulación PID
+let pidState = [
+  { integral: 0, lastError: 0, output: 0 },
+  { integral: 0, lastError: 0, output: 0 },
+  { integral: 0, lastError: 0, output: 0 },
+  { integral: 0, lastError: 0, output: 0 },
+  { integral: 0, lastError: 0, output: 0 }
+];
+
+// Referencias a elementos
+const manualBtn = document.getElementById('manualBtn');
+const assistantBtn = document.getElementById('assistantBtn');
+const pidGraph = document.getElementById('pidGraph');
+
+
+
+// Inicializar panel de control
+function initPidPanel() {
+  const panel = document.getElementById('pidPanel');
+  panel.innerHTML = '';
+  
+  fingerNames.forEach((name, i) => {
+    const card = document.createElement('div');
+    card.className = `finger-pid-card ${i === selectedFinger ? 'active' : ''}`;
+    card.id = `finger-card-${i}`;
+    card.onclick = () => selectFinger(i);
+    
+    card.innerHTML = `
+      <div class="finger-header">
+        <div class="finger-name">
+          ${name}
+        </div>
+        <span class="finger-angle" id="angle-${i}">${manualAngles[i]}°</span>
+      </div>
+      <div class="angle-slider-container">
+        <input type="range" class="angle-slider" id="slider-${i}" 
+               min="0" max="180" value="${manualAngles[i]}"
+               oninput="updateFingerAngle(${i}, this.value)">
+      </div>
+      <div class="pid-controls">
+        <div class="pid-control">
+          <div class="pid-label kp">Kp</div>
+          <input type="number" class="pid-input" id="kp-${i}" 
+                 value="${pidParams[i].kp}" step="0.1" min="0" max="10"
+                 onchange="updatePidParam(${i}, 'kp', this.value)">
+        </div>
+        <div class="pid-control">
+          <div class="pid-label ki">Ki</div>
+          <input type="number" class="pid-input" id="ki-${i}" 
+                 value="${pidParams[i].ki}" step="0.1" min="0" max="10"
+                 onchange="updatePidParam(${i}, 'ki', this.value)">
+        </div>
+        <div class="pid-control">
+          <div class="pid-label kd">Kd</div>
+          <input type="number" class="pid-input" id="kd-${i}" 
+                 value="${pidParams[i].kd}" step="0.1" min="0" max="10"
+                 onchange="updatePidParam(${i}, 'kd', this.value)">
+        </div>
+      </div>
+    `;
+    panel.appendChild(card);
+  });
+}
+
+// Seleccionar dedo para gráfica
+function selectFinger(idx) {
+  selectedFinger = idx;
+  
+  // Actualizar tabs
+  document.querySelectorAll('.finger-tab').forEach((tab, i) => {
+    tab.classList.toggle('active', i === idx);
+  });
+  
+  // Actualizar cards
+  document.querySelectorAll('.finger-pid-card').forEach((card, i) => {
+    card.classList.toggle('active', i === idx);
+  });
+  
+  // Actualizar título de gráfica
+  document.getElementById('graphFingerName').textContent = `${fingerNames[idx]} - Respuesta Temporal`;
+  
+  // Actualizar parámetros PID principales
+  document.getElementById('mainKp').value = pidParams[idx].kp;
+  document.getElementById('mainKi').value = pidParams[idx].ki;
+  document.getElementById('mainKd').value = pidParams[idx].kd;
+  
+  // Redibujar gráfica
+  drawGraph();
+}
+
+// Actualizar ángulo de dedo
+async function updateFingerAngle(fingerIdx, angle) {
+  angle = parseInt(angle);
+  const oldAngle = manualAngles[fingerIdx];
+  manualAngles[fingerIdx] = angle;
+  
+  // Actualizar display
+  document.getElementById(`angle-${fingerIdx}`).textContent = `${angle}°`;
+  
+  // Simular respuesta PID
+  simulatePidResponse(fingerIdx, oldAngle, angle);
+  
+  // Enviar al servidor
+  if (manualEnabled) {
+    try {
+      await fetch('/manual/set_finger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ finger: fingerIdx, angle: angle })
+      });
+    } catch(e) {
+      console.error('Error:', e);
+    }
+  }
+}
+
+// Actualizar parámetro PID
+function updatePidParam(fingerIdx, param, value) {
+  pidParams[fingerIdx][param] = parseFloat(value);
+  
+  // Si es el dedo seleccionado, actualizar también los inputs principales
+  if (fingerIdx === selectedFinger) {
+    document.getElementById(`main${param.charAt(0).toUpperCase() + param.slice(1)}`).value = value;
+  }
+  
+  // Re-simular con nuevos parámetros
+  const currentAngle = manualAngles[fingerIdx];
+  simulatePidResponse(fingerIdx, 0, currentAngle);
+}
+
+// Simular respuesta PID - Sistema de segundo orden para mostrar comportamiento realista
+function simulatePidResponse(fingerIdx, startAngle, targetAngle) {
+  const params = pidParams[fingerIdx];
+  const data = graphData[fingerIdx];
+  
+  // Limpiar datos antiguos
+  data.setpoint = [];
+  data.actual = [];
+  data.time = [];
+  
+  // Parámetros del sistema de segundo orden
+  const dt = 0.01; // 10ms para mayor resolución
+  const duration = 3; // 3 segundos para ver bien el settling
+  const steps = duration / dt;
+  
+  // Variables de estado para sistema de segundo orden
+  let position = startAngle;
+  let velocity = 0;
+  
+  // Parámetros del sistema basados en PID
+  // Mayor Kp = más rápido pero más overshoot
+  // Mayor Ki = elimina error pero añade overshoot
+  // Mayor Kd = reduce overshoot pero puede ser inestable
+  const naturalFreq = 3 + params.kp * 2; // frecuencia natural
+  const dampingRatio = 0.3 + params.kd * 0.5 - params.kp * 0.1; // factor de amortiguamiento
+  
+  let integral = 0;
+  let lastError = 0;
+  
+  for (let i = 0; i <= steps; i++) {
+    const t = i * dt;
+    const error = targetAngle - position;
+    
+    // PID Controller
+    integral += error * dt;
+    integral = Math.max(-100, Math.min(100, integral)); // Anti-windup
+    const derivative = (error - lastError) / dt;
+    
+    // Control output
+    const controlForce = params.kp * error + params.ki * integral + params.kd * derivative;
+    
+    // Modelo de segundo orden: aceleración = w_n^2 * (setpoint - position) - 2*zeta*w_n*velocity + control
+    const wn = naturalFreq;
+    const zeta = Math.max(0.1, Math.min(1.5, dampingRatio)); // Limitar damping
+    
+    // Ecuación diferencial del sistema
+    const acceleration = wn * wn * (targetAngle - position) - 2 * zeta * wn * velocity + controlForce * 0.5;
+    
+    // Integrar (Euler)
+    velocity += acceleration * dt;
+    velocity *= 0.995; // Pequeña fricción
+    position += velocity * dt;
+    
+    // Soft clamp para permitir overshoot visible
+    if (position < -20) position = -20;
+    if (position > 200) position = 200;
+    
+    lastError = error;
+    
+    data.time.push(t);
+    data.setpoint.push(targetAngle);
+    data.actual.push(position);
+  }
+  
+  // Calcular métricas
+  calculateMetrics(fingerIdx, targetAngle, startAngle);
+  
+  // Redibujar si es el dedo seleccionado
+  if (fingerIdx === selectedFinger) {
+    drawGraph();
+  }
+}
+
+// Calcular métricas de respuesta
+function calculateMetrics(fingerIdx, target, initial) {
+  const data = graphData[fingerIdx];
+  if (data.actual.length === 0) return;
+  
+  const final = data.actual[data.actual.length - 1];
+  const range = Math.abs(target - initial);
+  
+  if (range === 0) {
+    document.getElementById('overshoot').textContent = '0%';
+    document.getElementById('settlingTime').textContent = '0ms';
+    document.getElementById('riseTime').textContent = '0ms';
+    document.getElementById('steadyError').textContent = '0°';
+    return;
+  }
+  
+  // Overshoot
+  const maxVal = Math.max(...data.actual);
+  const minVal = Math.min(...data.actual);
+  let overshoot = 0;
+  if (target > initial) {
+    overshoot = Math.max(0, (maxVal - target) / range * 100);
+  } else {
+    overshoot = Math.max(0, (target - minVal) / range * 100);
+  }
+  
+  // Rise time (10% a 90%)
+  const threshold10 = initial + 0.1 * (target - initial);
+  const threshold90 = initial + 0.9 * (target - initial);
+  let riseStart = 0, riseEnd = 0;
+  for (let i = 0; i < data.actual.length; i++) {
+    if (target > initial) {
+      if (data.actual[i] >= threshold10 && riseStart === 0) riseStart = data.time[i];
+      if (data.actual[i] >= threshold90 && riseEnd === 0) riseEnd = data.time[i];
+    } else {
+      if (data.actual[i] <= threshold10 && riseStart === 0) riseStart = data.time[i];
+      if (data.actual[i] <= threshold90 && riseEnd === 0) riseEnd = data.time[i];
+    }
+  }
+  
+  // Settling time (dentro del 5%)
+  const tolerance = range * 0.05;
+  let settlingTime = 0;
+  for (let i = data.actual.length - 1; i >= 0; i--) {
+    if (Math.abs(data.actual[i] - target) > tolerance) {
+      settlingTime = data.time[Math.min(i + 1, data.actual.length - 1)];
+      break;
+    }
+  }
+  
+  // Steady state error
+  const steadyError = Math.abs(final - target);
+  
+  // Actualizar display solo si es el dedo seleccionado
+  if (fingerIdx === selectedFinger) {
+    document.getElementById('overshoot').textContent = `${overshoot.toFixed(1)}%`;
+    document.getElementById('settlingTime').textContent = `${(settlingTime * 1000).toFixed(0)}ms`;
+    document.getElementById('riseTime').textContent = `${((riseEnd - riseStart) * 1000).toFixed(0)}ms`;
+    document.getElementById('steadyError').textContent = `${steadyError.toFixed(1)}°`;
+  }
+}
+
+// Dibujar gráfica
+function drawGraph() {
+  const data = graphData[selectedFinger];
+  const canvas = pidGraph;
+  const ctx = canvas.getContext('2d');
+  
+  // Ajustar tamaño
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  
+  const width = rect.width;
+  const height = rect.height;
+  const padding = { top: 15, right: 15, bottom: 30, left: 45 };
+  const graphWidth = width - padding.left - padding.right;
+  const graphHeight = height - padding.top - padding.bottom;
+  
+  // Limpiar
+  ctx.clearRect(0, 0, width, height);
+  
+  // Fondo
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.fillRect(0, 0, width, height);
+  
+  // Grid
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.lineWidth = 1;
+  
+  // Grid horizontal
+  for (let i = 0; i <= 5; i++) {
+    const y = padding.top + (graphHeight / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(width - padding.right, y);
+    ctx.stroke();
+  }
+  
+  // Grid vertical
+  for (let i = 0; i <= 5; i++) {
+    const x = padding.left + (graphWidth / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(x, padding.top);
+    ctx.lineTo(x, height - padding.bottom);
+    ctx.stroke();
+  }
+  
+  if (data.time.length === 0) {
+    ctx.fillStyle = '#888';
+    ctx.font = '12px Inter';
+    ctx.textAlign = 'center';
+    ctx.fillText('Mueve un slider para ver la respuesta PID', width / 2, height / 2);
+    return;
+  }
+  
+  // Calcular escalas
+  const maxTime = Math.max(...data.time);
+  const allValues = [...data.actual, ...data.setpoint];
+  const minAngle = Math.min(...allValues) - 10;
+  const maxAngle = Math.max(...allValues) + 10;
+  const angleRange = maxAngle - minAngle;
+  
+  const scaleX = (t) => padding.left + (t / maxTime) * graphWidth;
+  const scaleY = (a) => padding.top + graphHeight - ((a - minAngle) / angleRange) * graphHeight;
+  
+  // Dibujar setpoint (línea punteada cyan)
+  ctx.strokeStyle = '#00d9ff';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 3]);
+  ctx.beginPath();
+  data.time.forEach((t, i) => {
+    const x = scaleX(t);
+    const y = scaleY(data.setpoint[i]);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Dibujar actual (línea verde sólida)
+  ctx.strokeStyle = '#2ed573';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  data.time.forEach((t, i) => {
+    const x = scaleX(t);
+    const y = scaleY(data.actual[i]);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  
+  // Etiquetas eje Y
+  ctx.fillStyle = '#888';
+  ctx.font = '10px Inter';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 5; i++) {
+    const val = minAngle + (angleRange / 5) * (5 - i);
+    const y = padding.top + (graphHeight / 5) * i;
+    ctx.fillText(`${val.toFixed(0)}°`, padding.left - 8, y + 3);
+  }
+  
+  // Etiquetas eje X
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= 5; i++) {
+    const val = (maxTime / 5) * i;
+    const x = padding.left + (graphWidth / 5) * i;
+    ctx.fillText(`${val.toFixed(1)}s`, x, height - 8);
+  }
+}
+
+// Funciones de acción
+async function openAllFingers() {
+  const oldAngles = [...manualAngles];
+  manualAngles = [0, 0, 0, 0, 0];
+  updateAllSliders();
+  
+  // Simular PID para cada dedo
+  for (let i = 0; i < 5; i++) {
+    simulatePidResponse(i, oldAngles[i], 0);
+  }
+  
+  if (manualEnabled) {
+    await fetch('/manual/set_all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ angles: manualAngles })
+    });
+  }
+}
+
+async function closeAllFingers() {
+  const oldAngles = [...manualAngles];
+  manualAngles = [180, 180, 180, 180, 180];
+  updateAllSliders();
+  
+  // Simular PID para cada dedo
+  for (let i = 0; i < 5; i++) {
+    simulatePidResponse(i, oldAngles[i], 180);
+  }
+  
+  if (manualEnabled) {
+    await fetch('/manual/set_all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ angles: manualAngles })
+    });
+  }
+}
+
+async function resetFingers() {
+  manualAngles = [0, 0, 0, 0, 0];
+  pidState = pidState.map(() => ({ integral: 0, lastError: 0, output: 0 }));
+  graphData = graphData.map(() => ({ setpoint: [], actual: [], time: [] }));
+  updateAllSliders();
+  drawGraph();
+  
+  // Reset métricas
+  document.getElementById('overshoot').textContent = '0%';
+  document.getElementById('settlingTime').textContent = '0ms';
+  document.getElementById('riseTime').textContent = '0ms';
+  document.getElementById('steadyError').textContent = '0°';
+  
+  if (manualEnabled) {
+    await fetch('/manual/set_all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ angles: manualAngles })
+    });
+  }
+}
+
+function updateAllSliders() {
+  fingerNames.forEach((_, i) => {
+    const slider = document.getElementById(`slider-${i}`);
+    const display = document.getElementById(`angle-${i}`);
+    if (slider && display) {
+      slider.value = manualAngles[i];
+      display.textContent = `${manualAngles[i]}°`;
+    }
+  });
+}
+
+// Modo manual/asistente
+async function manualStart() {
+  if (assistantEnabled) await assistantStop();
+  await fetch('/manual/start', { method: 'POST' });
+  manualEnabled = true;
+  manualBtn.style.background = 'linear-gradient(135deg, #2ed573 0%, #26de81 100%)';
+}
+
+async function manualStop() {
+  await fetch('/manual/stop', { method: 'POST' });
+  manualEnabled = false;
+  manualBtn.style.background = 'linear-gradient(135deg, #00d9ff 0%, #00a8cc 100%)';
+}
+
+async function assistantStart() {
+  if (manualEnabled) await manualStop();
+  await fetch('/assistant/start', { method: 'POST' });
+  assistantEnabled = true;
+  assistantBtn.style.background = 'linear-gradient(135deg, #2ed573 0%, #26de81 100%)';
+}
+
+async function assistantStop() {
+  await fetch('/assistant/stop', { method: 'POST' });
+  assistantEnabled = false;
+  assistantBtn.style.background = 'linear-gradient(135deg, #ff9f43 0%, #ee5a24 100%)';
+}
+
+manualBtn.addEventListener('click', async () => {
+  if (!manualEnabled) await manualStart();
+  else await manualStop();
+});
+
+assistantBtn.addEventListener('click', async () => {
+  if (!assistantEnabled) await assistantStart();
+  else await assistantStop();
+});
+
+// Tabs de dedos
+document.querySelectorAll('.finger-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    selectFinger(parseInt(tab.dataset.finger));
+  });
+});
+
+// Inputs PID principales
+document.getElementById('mainKp').addEventListener('change', (e) => {
+  updatePidParam(selectedFinger, 'kp', e.target.value);
+  document.getElementById(`kp-${selectedFinger}`).value = e.target.value;
+});
+document.getElementById('mainKi').addEventListener('change', (e) => {
+  updatePidParam(selectedFinger, 'ki', e.target.value);
+  document.getElementById(`ki-${selectedFinger}`).value = e.target.value;
+});
+document.getElementById('mainKd').addEventListener('change', (e) => {
+  updatePidParam(selectedFinger, 'kd', e.target.value);
+  document.getElementById(`kd-${selectedFinger}`).value = e.target.value;
+});
+
+// Refrescar estado
+async function refreshStatus() {
+  try {
+    const res = await fetch('/status');
+    const data = await res.json();
+    
+    const connStatus = document.getElementById('connStatus');
+    if (data.connected) {
+      connStatus.textContent = 'CONECTADO';
+      connStatus.className = 'status-value connected';
+    } else {
+      connStatus.textContent = 'DESCONECTADO';
+      connStatus.className = 'status-value disconnected';
+    }
+    
+    document.getElementById('port').textContent = data.port;
+    document.getElementById('last_tx').textContent = data.last_tx;
+  } catch(e) {
+    console.error('Error:', e);
+  }
+}
+
+// Inicializar
+initPidPanel();
+drawGraph();
+setInterval(refreshStatus, 1000);
+refreshStatus();
+
+// Iniciar en modo manual activo
+manualBtn.style.background = 'linear-gradient(135deg, #2ed573 0%, #26de81 100%)';
+
+// Resize handler para gráfica
+window.addEventListener('resize', drawGraph);
+</script>
+</body>
+</html>
