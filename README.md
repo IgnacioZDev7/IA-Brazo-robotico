@@ -56,7 +56,10 @@ Sigue estos pasos para configurar el entorno profesionalmente:
      ```bash
      source .venv/bin/activate
      ```
-
+   - **RECOMENDADO:**
+   ```
+   source .venv/Scripts/activate
+   ```
 4. **Instalar dependencias:**
    ```bash
    pip install -r requirements.txt
